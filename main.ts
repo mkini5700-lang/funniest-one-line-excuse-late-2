@@ -21,16 +21,29 @@ const CONFIDENT_BEAT =
 
 // The beats in order, as one array: the composition is a single join,
 // so no beat can be dropped, duplicated, or reordered by accident.
+// The joiner is a named constant, and every beat must arrive without
+// leading or trailing space, so the single space between beats is the
+// only whitespace the join adds.
+const SPACE = " ";
 const BEATS: readonly string[] = [INVITE_BEAT, CONFIDENT_BEAT];
 
 function buildLine(): string {
-  return BEATS.join(" ");
+  for (const beat of BEATS) {
+    if (beat !== beat.trim()) {
+      fail("a beat carries leading or trailing space");
+    }
+  }
+  return BEATS.join(SPACE);
 }
 
 // Entry gate: /output/entry.txt must be UTF-8 text of 1 to 200
-// characters, not only white space. This line is 100 chars.
+// characters, not only white space. This line is exactly 100 chars
+// and 18 words, so the gate is pinned to the line, not just the range:
+// a changed beat would move the count and fail here.
 const MIN_CHARS = 1;
 const MAX_CHARS = 200;
+const EXPECTED_CHARS = 100;
+const EXPECTED_WORDS = 18;
 
 const LINE = buildLine();
 
@@ -46,6 +59,21 @@ function outputDir(): string {
 function validate(line: string): void {
   if (line.length < MIN_CHARS || line.length > MAX_CHARS) {
     fail(`entry is ${line.length} chars, gate is ${MIN_CHARS}-${MAX_CHARS}`);
+  }
+  if (line.length !== EXPECTED_CHARS) {
+    fail(`entry is ${line.length} chars, expected exactly ${EXPECTED_CHARS}`);
+  }
+  if (line.split(" ").length !== EXPECTED_WORDS) {
+    fail(`entry is not ${EXPECTED_WORDS} words`);
+  }
+  if (!line.startsWith("My calendar invite")) {
+    fail("entry must open on the calendar invite");
+  }
+  // The time anchor "3 p.m.," appears exactly once: it is the only
+  // comma in the line and the only time in it, so a beat that lost
+  // its time or gained a second one fails here.
+  if (line.split("3 p.m.,").length - 1 !== 1) {
+    fail("entry must hold the time anchor 3 p.m. exactly once");
   }
   if (line.includes("\n") || line.includes("\r")) {
     fail("entry must be a single line");
